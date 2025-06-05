@@ -1,3 +1,4 @@
+// src/modules/buildLogic.js
 import { getValue } from './deck';
 
     // Helper to get the build value of a card (Ace=1)
@@ -8,6 +9,7 @@ import { getValue } from './deck';
       const numRank = parseInt(card.rank);
       return isNaN(numRank) ? 0 : numRank;
     };
+
 
     // Helper to get the value of a table item for building/matching
     const getItemValue = (item) => {
