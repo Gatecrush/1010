@@ -32,7 +32,7 @@ export const calculateScores = (player1Pile, player2Pile, player1Score = 0, play
     if (card.suitRank === 'D10') p1Score += 2;
     if (card.suitRank === 'S2') p1Score += 1;
   });
-
+  
   player2Pile.forEach(card => {
     if (card.rank === 'A') p2Score += 1;
     if (card.suitRank === 'D10') p2Score += 2;
