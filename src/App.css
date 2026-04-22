@@ -345,6 +345,13 @@ h1 {
   z-index: 3;
 }
 
+/* Card-scoped corner suit override (keeps suit slightly inset/offset for certain card sizes) */
+.card .corner-suit {
+  top: 20px;
+  left: -65px;
+  font-size: .85rem;
+}
+
 /* Bottom-right mirrored corner (rotated) - mirror of the top-left
    Use positive offsets so it aligns consistently with the card edges */
 .corner-rank.br {
@@ -367,6 +374,14 @@ h1 {
   transform: rotate(180deg);
   transform-origin: center;
   z-index: 3;
+}
+
+/* Mirrored card-scoped corner suit for bottom-right (exact mirrored position) */
+.card .corner-suit.br {
+  bottom: 22px;
+  right: -65px;
+  font-size: .85rem;
+  transform: rotate(180deg);
 }
 
 /* Reduce the per-card box shadow for table cards to match the hand visual */
