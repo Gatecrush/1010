@@ -30,11 +30,12 @@ export const validatePair = (playedCard, selectedItems, playerHand) => {
     card.rank === targetRank && card.suitRank !== playedCard.suitRank // Exclude the card being played
   ).length;
 
-  // Allow pairing even if it's the last matching card *if* there's already a pair of that rank on table
-  // This rule varies, but common interpretation allows extending an existing pair even with the last card.
-  // Let's simplify for now: require another card in hand. Can adjust later if needed.
-  if (remainingMatchingCardsInHand === 0) {
-     return { isValid: false, message: `You must hold another ${targetRank} in hand to make this pair.` };
+  // Allow extending an existing pair on the table even if this is the last matching card in hand.
+  // If player is extending an existing pair (selectedItems contains a single pair of the same rank), allow it.
+  const isExtendingExistingPair = selectedItems.length === 1 && selectedItems[0].type === 'pair' && selectedItems[0].rank === targetRank;
+
+  if (remainingMatchingCardsInHand === 0 && !isExtendingExistingPair) {
+    return { isValid: false, message: `You must hold another ${targetRank} in hand to make this pair.` };
   }
 
   // If all checks pass

@@ -3,34 +3,54 @@ import { validateBuild } from './buildLogic';
 import { validatePair } from './pairLogic';
 import { getValue, captureValues, combinationValue } from './deck';
 import { CaptureValidator, areItemSetsEqual } from './captureLogic';
+import { asSelectableItems, popTopFromOwner, pushCapturedToPlayer } from './capturePile';
 
 // Simple ID generator
 let nextBuildId = 0;
 const generateBuildId = () => `build-${nextBuildId++}`;
 let nextPairId = 0;
 const generatePairId = () => `pair-${nextPairId++}`;
+// Toggle to true to enable verbose capture validation logging
+const CAPTURE_DEBUG = true;
 
 /**
  * Handles the build action, using the validated summing/cascading groups.
  */
-export const handleBuild = (playedCard, selectedItems, currentPlayer, tableItems, playerHand) => {
-    const validation = validateBuild(playedCard, selectedItems, playerHand, tableItems, currentPlayer);
+export const handleBuild = (playedCard, selectedItems, currentPlayer, tableItems, playerHand, player1Pile, player2Pile) => {
+        // When validating builds, include pile-top virtual items so builds can use opponent pile tops
+        const augmentedTableForValidation = [...tableItems, ...asSelectableItems(player1Pile, player2Pile, currentPlayer)];
+        const validation = validateBuild(playedCard, selectedItems, playerHand, augmentedTableForValidation, currentPlayer);
     if (!validation.isValid) {
-      return { success: false, newTableItems: tableItems, message: validation.message };
+            return { success: false, newTableItems: tableItems, message: validation.message, newP1Pile: player1Pile, newP2Pile: player2Pile };
     }
 
     const { buildValue, isModification, targetBuild, summingItems, cascadingItems, isMultiBuildCreation, multiBuildBuilds, isMultiBuildIncrease } = validation;
     let newTableItems = [...tableItems];
     let newBuildObject;
 
-    if (isMultiBuildCreation) {
+        // Track pile changes (if any selectedItems are pile-tops)
+        let currentP1Pile = Array.isArray(player1Pile) ? [...player1Pile] : [];
+        let currentP2Pile = Array.isArray(player2Pile) ? [...player2Pile] : [];
+        const poppedFromPiles = [];
+        // Pop any selected pile-top items before mutating table
+        (selectedItems || []).forEach(item => {
+            if (item && item.isPileTop && item.owner) {
+                const { poppedCard, newP1Pile, newP2Pile } = popTopFromOwner(currentP1Pile, currentP2Pile, item.owner);
+                currentP1Pile = newP1Pile;
+                currentP2Pile = newP2Pile;
+                if (poppedCard) poppedFromPiles.push(poppedCard);
+            }
+        });
+
+        if (isMultiBuildCreation) {
         newBuildObject = {
             type: 'build',
             id: `multibuild-${Date.now()}`,
             builds: multiBuildBuilds,
             value: buildValue,
             controller: currentPlayer,
-            isCompound: true
+            isCompound: true,
+            isCall: false
         };
         // Ensure selectedItems have IDs before filtering
         const selectedIds = selectedItems.filter(item => item && item.id).map(item => item.id);
@@ -41,6 +61,8 @@ export const handleBuild = (playedCard, selectedItems, currentPlayer, tableItems
         return {
             success: true,
             newTableItems,
+            newP1Pile: currentP1Pile,
+            newP2Pile: currentP2Pile,
             message: `Player ${currentPlayer} created Multi-Build of ${buildValue}.`
         };
     } else if (isMultiBuildIncrease) {
@@ -56,7 +78,8 @@ export const handleBuild = (playedCard, selectedItems, currentPlayer, tableItems
                     ...item,
                     builds: [...existingBuilds, newBuild],
                     controller: currentPlayer,
-                    isCompound: true // Mark as compound after increasing
+                    isCompound: true, // Mark as compound after increasing
+                    isCall: false
                 };
             }
             return item;
@@ -69,6 +92,8 @@ export const handleBuild = (playedCard, selectedItems, currentPlayer, tableItems
         return {
             success: true,
             newTableItems,
+            newP1Pile: currentP1Pile,
+            newP2Pile: currentP2Pile,
             message: `Player ${currentPlayer} increased Multi-Build of ${buildValue}.`
         };
     } else {
@@ -99,6 +124,9 @@ export const handleBuild = (playedCard, selectedItems, currentPlayer, tableItems
             });
         }
 
+        // Include any cards popped from piles into the final build cards
+        poppedFromPiles.forEach(pc => { if (pc) finalBuildCards.push(pc); });
+
         // Ensure no duplicate cards in the final build
         const uniqueBuildCards = [];
         const seenSuitRanks = new Set();
@@ -116,7 +144,8 @@ export const handleBuild = (playedCard, selectedItems, currentPlayer, tableItems
             value: buildValue,
             cards: uniqueBuildCards, // Use unique cards
             controller: currentPlayer,
-            isCompound: false // Single builds are not compound
+            isCompound: false, // Single builds are not compound
+            isCall: (validation && validation.isCall) ? true : false
         };
 
         // Remove selected items and the target build (if modifying) from the table
@@ -129,9 +158,13 @@ export const handleBuild = (playedCard, selectedItems, currentPlayer, tableItems
             item => item && item.id && !itemsToRemoveIds.has(item.id)
         );
         newTableItems.push(newBuildObject); // Add the new/modified build
+
+        // Return updated piles as part of the result so caller can update state
         return {
             success: true,
             newTableItems,
+            newP1Pile: currentP1Pile,
+            newP2Pile: currentP2Pile,
             message: `Player ${currentPlayer} ${isModification ? 'modified' : 'built'} ${buildValue}.`
         };
     }
@@ -224,6 +257,15 @@ const isValidMultiCaptureSelection = (playedCard, selectedItems, tableItems) => 
 
     // Generate all theoretically possible capture sets with the played card
     const allValidOptions = CaptureValidator.getValidCaptures(playedCard, tableItems);
+    if (CAPTURE_DEBUG) {
+        try {
+            console.debug('CAPTURE DEBUG: playedCard=', playedCard);
+            console.debug('CAPTURE DEBUG: selectedItemIds=', Array.from(selectedItemIds));
+            console.debug('CAPTURE DEBUG: allValidOptions=', allValidOptions.map(opt => opt.map(i => ({ id: i.id, type: i.type, rank: i.rank, value: i.value }))) );
+        } catch (e) {
+            console.debug('CAPTURE DEBUG: error serializing options', e);
+        }
+    }
     if (!allValidOptions || !Array.isArray(allValidOptions)) {
          console.error("isValidMultiCaptureSelection Error: Invalid result from getValidCaptures");
          return false;
@@ -261,7 +303,7 @@ const isValidMultiCaptureSelection = (playedCard, selectedItems, tableItems) => 
  * Handles the capture action, allowing for multiple independent captures.
  */
 export const handleCapture = (playedCard, selectedItems, currentPlayer,
-    player1Score, player2Score, tableItems, lastCapturer) => {
+    player1Score, player2Score, tableItems, lastCapturer, player1Pile, player2Pile) => {
 
     // Basic validation
     if (!playedCard || !selectedItems || !Array.isArray(selectedItems)) {
@@ -273,8 +315,10 @@ export const handleCapture = (playedCard, selectedItems, currentPlayer,
         return { success: false, message: "Internal error: Invalid items selected.", newP1Score: player1Score, newP2Score: player2Score, newTableItems: tableItems, newLastCapturer: lastCapturer, capturedCards: [] };
     }
 
+    // Include pile-top virtual items in validation
+    const augmentedTable = [...tableItems, ...asSelectableItems(player1Pile, player2Pile, currentPlayer)];
     // Use the updated validation logic
-    const isSelectionValid = isValidMultiCaptureSelection(playedCard, selectedItems, tableItems);
+    const isSelectionValid = isValidMultiCaptureSelection(playedCard, selectedItems, augmentedTable);
 
     if (!isSelectionValid) {
         return {
@@ -289,30 +333,31 @@ export const handleCapture = (playedCard, selectedItems, currentPlayer,
     }
 
     // Check ownership ONLY for selected Builds and Pairs
-    const ownedItemViolation = selectedItems.some(item =>
-        (item.type === 'build' || item.type === 'pair') && item.controller !== currentPlayer
-    );
-    if (ownedItemViolation) {
-        return {
-            success: false,
-            newP1Score: player1Score,
-            newP2Score: player2Score,
-            newTableItems: tableItems,
-            newLastCapturer: lastCapturer,
-            message: "Cannot capture Builds or Pairs you don’t control.",
-            capturedCards: []
-        };
-    }
+    // Note: per standard Casino rules, opponent-built combinations can be captured
+    // if the played card (and selected table items) form a valid capture. Do not block
+    // captures based on `controller` here.
 
     // --- Capture is Valid ---
-    let capturedCards = [playedCard]; // Start with the played card
+    // Mark the played card as the capturing/top card so we can ensure it becomes the top of the pile
+    const capturingCard = { ...playedCard, __isCapturing: true };
+    let capturedCards = [capturingCard]; // Start with the played card (marked)
     let currentP1Score = player1Score;
     let currentP2Score = player2Score;
 
-    // Add cards from the selected items
-    selectedItems.forEach(item => {
-        if (!item) { console.error("Undefined item in selectedItems during capture processing"); return; }
-        if (item.type === 'card') {
+    // We'll also update piles as we pop any selected pile-top items
+    let currentP1Pile = Array.isArray(player1Pile) ? [...player1Pile] : [];
+    let currentP2Pile = Array.isArray(player2Pile) ? [...player2Pile] : [];
+
+    // Add cards from the selected items. If a selected item is a pile-top, pop it from the owner's pile.
+    for (const item of selectedItems) {
+        if (!item) { console.error("Undefined item in selectedItems during capture processing"); continue; }
+        if (item.isPileTop && item.owner) {
+            // Pop the real card from the owner's pile
+            const { poppedCard, newP1Pile, newP2Pile } = popTopFromOwner(currentP1Pile, currentP2Pile, item.owner);
+            currentP1Pile = newP1Pile;
+            currentP2Pile = newP2Pile;
+            if (poppedCard) capturedCards.push(poppedCard);
+        } else if (item.type === 'card') {
             capturedCards.push(item);
         } else if ((item.type === 'build' || item.type === 'pair') && Array.isArray(item.cards)) {
             // Add all cards contained within the build/pair
@@ -320,7 +365,7 @@ export const handleCapture = (playedCard, selectedItems, currentPlayer,
         } else if (item.type === 'build' || item.type === 'pair') {
              console.error(`${item.type} item missing cards array:`, item);
         }
-    });
+    }
 
     // Ensure captured cards are unique (important if a card was part of multiple captures)
     const uniqueCapturedCards = [];
@@ -332,9 +377,16 @@ export const handleCapture = (playedCard, selectedItems, currentPlayer,
         }
     });
 
+    // Ensure the capturing card from hand is placed last so it becomes the top of the captured pile
+    const capIndex = uniqueCapturedCards.findIndex(c => c && c.__isCapturing);
+    if (capIndex >= 0) {
+        const [capCard] = uniqueCapturedCards.splice(capIndex, 1);
+        uniqueCapturedCards.push(capCard);
+    }
 
-    // Remove captured items from the table
-    const selectedItemIds = selectedItems.map(item => item.id);
+
+    // Remove captured items from the table (pile-top items removed via pop above)
+    const selectedItemIds = selectedItems.map(item => item && item.id).filter(Boolean);
     // Filter out null/undefined items before checking IDs
     const validTableItems = tableItems.filter(item => item && item.id);
     const newTableItems = validTableItems.filter(item => !selectedItemIds.includes(item.id));
@@ -351,6 +403,25 @@ export const handleCapture = (playedCard, selectedItems, currentPlayer,
         sweepMessage = " Sweep!";
     }
 
+    // --- Immediate per-card scoring (Aces, Big Casino D10, Little Casino S2) ---
+    // Award these points at capture time so running scores update during play.
+    if (uniqueCapturedCards.length > 0) {
+        let pointsForCapture = 0;
+        uniqueCapturedCards.forEach(card => {
+            if (!card) return;
+            // Ace = 1 point
+            if (card.rank === 'A') pointsForCapture += 1;
+            // Diamond 10 (big casino) = 2 points
+            if (card.suitRank === 'D10') pointsForCapture += 2;
+            // Spade 2 (little casino) = 1 point
+            if (card.suitRank === 'S2') pointsForCapture += 1;
+        });
+        if (currentPlayer === 1) currentP1Score += pointsForCapture; else currentP2Score += pointsForCapture;
+    }
+
+    // Add captured cards to the capturing player's pile (they go face-up on top)
+    const pushResult = pushCapturedToPlayer(currentP1Pile, currentP2Pile, currentPlayer, uniqueCapturedCards);
+
     return {
         success: true,
         newP1Score: currentP1Score,
@@ -358,6 +429,8 @@ export const handleCapture = (playedCard, selectedItems, currentPlayer,
         newTableItems: newTableItems,
         newLastCapturer: currentPlayer, // Update last capturer
         message: `Player ${currentPlayer} captured ${selectedItems.length} item(s).${sweepMessage}`,
-        capturedCards: uniqueCapturedCards // Return the unique list of cards
+        capturedCards: uniqueCapturedCards, // Return the unique list of cards
+        newP1Pile: pushResult.newP1Pile,
+        newP2Pile: pushResult.newP2Pile
     };
 };

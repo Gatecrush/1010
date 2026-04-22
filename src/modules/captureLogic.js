@@ -62,31 +62,74 @@ export class CaptureValidator {
 
             if (combinableItems.length > 0) {
                 const n = combinableItems.length;
-                // Iterate through all possible subsets of combinable items
-                for (let i = 1; i < (1 << n); i++) { // Start from 1 to exclude empty set
-                    const subset = [];
-                    let currentSum = 0;
-                    let containsBuild = false; // Flag to check if subset contains a build
+                // Precompute values for speed (cards: combinationValue, builds: build.value)
+                const values = combinableItems.map(item => (item.type === 'card' ? combinationValue(item.rank) : item.value));
 
+                // Helper: check whether a mask (subset) can be partitioned into disjoint submasks each summing to target
+                const canPartitionMask = (mask, target) => {
+                    // Build list of submasks of mask that sum exactly to target
+                    const submasks = [];
+                    for (let sub = mask; sub; sub = (sub - 1) & mask) {
+                        let ssum = 0;
+                        for (let k = 0; k < n; k++) {
+                            if ((sub >> k) & 1) ssum += values[k];
+                        }
+                        if (ssum === target) submasks.push(sub);
+                    }
+
+                    if (submasks.length === 0) return false;
+
+                    // Try to cover the full mask by selecting disjoint submasks from the list
+                    const memo = new Map();
+                    const cover = (remaining) => {
+                        if (remaining === 0) return true;
+                        if (memo.has(remaining)) return memo.get(remaining);
+                        for (const s of submasks) {
+                            if ((s & remaining) === s) {
+                                if (cover(remaining ^ s)) {
+                                    memo.set(remaining, true);
+                                    return true;
+                                }
+                            }
+                        }
+                        memo.set(remaining, false);
+                        return false;
+                    };
+
+                    return cover(mask);
+                };
+
+                // Iterate through all possible subsets (masks) of combinable items
+                for (let mask = 1; mask < (1 << n); mask++) {
+                    let total = 0;
+                    const subset = [];
+                    let containsBuild = false;
                     for (let j = 0; j < n; j++) {
-                        if ((i >> j) & 1) { // If the j-th item is in the subset
+                        if ((mask >> j) & 1) {
                             const item = combinableItems[j];
                             subset.push(item);
-                            // Use combination value (Ace=1 for cards, build.value for builds)
-                            currentSum += (item.type === 'card' ? combinationValue(item.rank) : item.value);
-                            if (item.type === 'build') {
-                                containsBuild = true;
-                            }
+                            total += values[j];
+                            if (item.type === 'build') containsBuild = true;
                         }
                     }
 
-                    // Add the subset if it sums correctly AND it's not just a single build
-                    // (single builds are handled separately in 2a)
-                    if (currentSum === playedCombinationValue && subset.length > 0) {
+                    // If total equals the target, add like before (single group)
+                    if (total === playedCombinationValue) {
                         if (subset.length > 1 || (subset.length === 1 && subset[0].type === 'card')) {
                             validCaptureSets.push(subset);
                         }
-                        // If subset is just a single build, it was already added in 2a, so we don't add it again here.
+                        continue;
+                    }
+
+                    // If total is a multiple of the target, check whether it can be partitioned into
+                    // disjoint groups each summing to the target (allows capturing multiple groups at once)
+                    if (total > playedCombinationValue && total % playedCombinationValue === 0) {
+                        if (canPartitionMask(mask, playedCombinationValue)) {
+                            // Avoid adding a mask that is exactly a single build (already handled)
+                            if (!(subset.length === 1 && subset[0].type === 'build')) {
+                                validCaptureSets.push(subset);
+                            }
+                        }
                     }
                 }
             }

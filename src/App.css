@@ -41,10 +41,39 @@ h1 {
   min-height: 130px; /* Ensure space even when hand is empty */
 }
 
+/* Align cards inside the hand container vertically and space them evenly */
+.hand {
+  align-items: center; /* vertically center cards within the hand row */
+  gap: 8px; /* consistent horizontal spacing between cards */
+}
+
+/* Remove individual card margins when displayed inside a hand to rely on gap */
+.hand .card {
+  margin: 0;
+}
+
 .card {
   width: 80px;
   height: 120px;
   border: 1px solid #ccc;
+  /* Mobile adjustments for corner visuals */
+  .corner-suit {
+    top: 12px;
+    left: -30px;
+    font-size: 0.9em;
+  }
+  .corner-rank.br {
+    bottom: 4px;
+    right: -30px;
+    font-size: 0.9em;
+    transform: rotate(180deg);
+  }
+  .corner-suit.br {
+    bottom: 18px;
+    right: -60px;
+    font-size: 0.9em;
+    transform: rotate(180deg);
+  }
   border-radius: 8px;
   background-color: #fff;
   box-shadow: 2px 2px 5px rgba(0, 0, 0, 0.3);
@@ -59,6 +88,59 @@ h1 {
   transition: transform 0.2s;
   color: #333; /* Default text color for cards */
 }
+
+/* Captured pile small card override */
+.captured-pile .pile-stack { display: block; }
+.captured-pile .pile-card {
+  width: 68px;
+  height: 104px;
+  padding: 2px;
+  margin: 0;
+  box-shadow: 1px 1px 3px rgba(0,0,0,0.3);
+  font-size: 14px;
+}
+
+.captured-pile .pile-card .rank { font-size: 1em; top: 4px; left: 4px; }
+.captured-pile .pile-card .suit { font-size: 1.2em; bottom: 4px; right: 4px; }
+
+.pile-count { font-size: 0.9em; margin-bottom: 4px; color: #ddd; }
+
+/* Display captured pile as a horizontal row to match hand layout */
+.captured-pile {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  /* dotted separator to differentiate from hand */
+  border-left: 2px dotted rgba(255,255,255,0.12);
+  padding-left: 10px;
+  margin-left: 8px;
+}
+
+.captured-pile .pile-row {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+}
+
+.captured-pile .pile-card:hover {
+  transform: scale(1.03);
+}
+
+/* Badge showing pile count on top-left of pile area */
+.captured-pile .pile-badge {
+  position: absolute;
+  top: -8px;
+  left: -8px;
+  background: rgba(0,0,0,0.6);
+  color: #fff;
+  border-radius: 12px;
+  padding: 2px 6px;
+  font-size: 0.75em;
+  pointer-events: none; /* badge shouldn't absorb clicks */
+}
+
+.captured-pile .pile-label { display: none; } /* hide textual label by default, badge suffices */
 
 .card:hover {
   transform: scale(1.05);
@@ -197,15 +279,62 @@ h1 {
 .table-items { /* Renamed from .table-cards */
   display: flex;
   justify-content: center; /* Center items horizontally */
-  align-items: flex-start; /* Align items to the top */
+  align-items: center; /* Center items vertically so cards align with hand */
   flex-wrap: wrap; /* Allow items to wrap to the next line */
+  gap: 12px; /* Space between table items */
   margin-bottom: 10px;
   min-height: 130px; /* Ensure space for at least one row of cards */
 }
 
 /* Add some space between items */
 .card + .card, .build + .build, .pair + .pair, .card + .build, .build + .card, .card + .pair, .pair + .card, .build + .pair, .pair + .build {
-  /* margin-left: 5px; */ /* Use margin on all sides now */
+  margin: 0; /* Use margin on all sides now */
+}
+
+/* Make table cards align like hand cards, with rank above suit (centered) */
+.table-card, .hand-card, .pile-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 6px; /* keep some padding */
+}
+
+/* Large centered rank/suit for table/hand/pile cards */
+/* Corner rank/suit small visuals */
+.corner-rank {
+  position: absolute;
+  top: 6px;
+  left: 6px;
+  font-size: 1.05em;
+  font-weight: bold;
+}
+.corner-suit {
+  position: absolute;
+  top: 20px; /* position suit just under the corner rank */
+  left: -63px; /* adjusted to align under the rank */
+  font-size: 1.05em;
+}
+
+/* Bottom-right mirrored corner (rotated) - larger negative right offsets to match visual alignment */
+.corner-rank.br {
+  position: absolute;
+  bottom: 6px;
+  right: -62px;
+  font-size: 1.05em;
+  transform: rotate(180deg);
+}
+.corner-suit.br {
+  position: absolute;
+  bottom: 22px;
+  right: -129px;
+  font-size: 1.05em;
+  transform: rotate(180deg);
+}
+
+/* Reduce the per-card box shadow for table cards to match the hand visual */
+.table-card {
+  box-shadow: 1px 1px 4px rgba(0,0,0,0.25);
 }
 
 /* Style the buttons */
@@ -269,6 +398,16 @@ button:disabled {
   justify-content: center;
   padding: 5px; /* Add some padding */
 }
+
+/* Layout for hand and captured pile side-by-side */
+.hand-pile-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  margin-top: 6px;
+}
+
+.captured-container { display: flex; align-items: center; }
 
 .player-info .score {
   margin-bottom: 5px; /* Add space between score and turn */

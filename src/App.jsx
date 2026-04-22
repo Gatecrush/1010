@@ -3,10 +3,12 @@ import './App.css';
 import { createDeck, shuffleDeck, getValue } from './modules/deck';
 import { dealInitialCards } from './modules/dealing';
 import { handleCapture, handleBuild, handlePair } from './modules/turns'; // Import handlePair
-import { calculateScores } from './modules/scoring';
+import { asSelectableItems } from './modules/capturePile';
+import { calculateEndGameBonuses } from './modules/scoring';
 // Removed unused import: isValidCapture
 import { CaptureValidator, areItemSetsEqual } from './modules/captureLogic.js'; // Import areItemSetsEqual
 import { validateBuild } from './modules/buildLogic.js'; // Use validateBuild (or remove if only used in turns.js)
+import { validatePair } from './modules/pairLogic.js';
 
 function App() {
   const [deck, setDeck] = useState([]);
@@ -70,13 +72,63 @@ function App() {
   // These are less critical now that validation happens in handleCapture/handleBuild
   const canCapture = (card, currentTableItems) => {
     // Basic check, real validation in CaptureValidator
-    return CaptureValidator.getValidCaptures(card, currentTableItems).length > 0;
+    try {
+      const augmented = [...(currentTableItems || []), ...asSelectableItems(player1Pile, player2Pile, currentPlayer)];
+      const opts = CaptureValidator.getValidCaptures(card, augmented);
+      return Array.isArray(opts) && opts.length > 0;
+    } catch (e) {
+      console.error('canCapture validation error', e);
+      return false;
+    }
   };
 
   const canBuild = (card, currentTableItems, playerHand) => {
-     // Basic check, real validation in validateBuild
-     return validateBuild(card, currentTableItems, playerHand).isValid;
+    // Basic check, real validation in validateBuild
+    // validateBuild signature: (playedCard, selectedItems, playerHand, tableItems, currentPlayer)
+    try {
+      const augmented = [...(tableItems || []), ...asSelectableItems(player1Pile, player2Pile, currentPlayer)];
+      const validation = validateBuild(card, currentTableItems, playerHand, augmented, currentPlayer);
+      return validation && validation.isValid;
+    } catch (e) {
+      console.error('canBuild validation error', e);
+      return false;
+    }
   };
+
+  const canPair = (card, currentTableItems, playerHand) => {
+    // validatePair signature: (playedCard, selectedItems, playerHand)
+    try {
+      return validatePair(card, currentTableItems, playerHand).isValid;
+    } catch (e) {
+      console.error('canPair validation error', e);
+      return false;
+    }
+  };
+
+  // Suggest a hand card to play that would make a valid build given the current table selection.
+  const computeBuildSuggestion = () => {
+    // Only suggest when it's this player's turn and they haven't played yet
+    if (hasPlayedCard) return null;
+    const hand = currentPlayer === 1 ? player1Hand : player2Hand;
+    if (!hand || hand.length === 0) return null;
+    if (!selectedTableItems || selectedTableItems.length === 0) return null; // need a selection to base suggestion on
+
+    const augmented = [...(tableItems || []), ...asSelectableItems(player1Pile, player2Pile, currentPlayer)];
+    for (const candidate of hand) {
+      // Try using this candidate as the played card against the current selectedTableItems
+      try {
+        const validation = validateBuild(candidate, selectedTableItems, hand, augmented, currentPlayer);
+        if (validation && validation.isValid) {
+          return { card: candidate, message: validation.message, buildValue: validation.buildValue };
+        }
+      } catch (e) {
+        // ignore errors from validateBuild here
+      }
+    }
+    return null;
+  };
+
+  const buildSuggestion = computeBuildSuggestion();
 
   const playTrail = () => {
     // Rule: Cannot trail if controlling a build OR a pair
@@ -122,7 +174,9 @@ function App() {
           player1Score, // Pass current scores
           player2Score,
           tableItems, // Pass current table items
-          lastCapturer
+          lastCapturer,
+          player1Pile,
+          player2Pile
         );
 
       if (!captureResult.success) {
@@ -152,10 +206,11 @@ function App() {
       // Add captured cards to the correct player's pile
       if (captureResult.capturedCards && captureResult.capturedCards.length > 0) {
           if (currentPlayer === 1) {
-            setPlayer1Pile([...player1Pile, ...captureResult.capturedCards]);
+            // handleCapture already returns updated piles if pile-tops were involved
+            if (captureResult.newP1Pile) setPlayer1Pile(captureResult.newP1Pile); else setPlayer1Pile([...player1Pile, ...captureResult.capturedCards]);
             // Hand update moved above state updates
           } else {
-            setPlayer2Pile([...player2Pile, ...captureResult.capturedCards]);
+            if (captureResult.newP2Pile) setPlayer2Pile(captureResult.newP2Pile); else setPlayer2Pile([...player2Pile, ...captureResult.capturedCards]);
             // Hand update moved above state updates
           }
       }
@@ -177,7 +232,9 @@ function App() {
         selectedTableItems,
         currentPlayer,
         tableItems, // Pass current table items
-        currentPlayer === 1 ? player1Hand : player2Hand // Pass current player's hand
+        currentPlayer === 1 ? player1Hand : player2Hand, // Pass current player's hand
+        player1Pile,
+        player2Pile
       );
 
       if (!buildResult.success) {
@@ -198,6 +255,8 @@ function App() {
        }
 
       setTableItems(buildResult.newTableItems); // Update table with the result from handleBuild
+      if (buildResult.newP1Pile) setPlayer1Pile(buildResult.newP1Pile);
+      if (buildResult.newP2Pile) setPlayer2Pile(buildResult.newP2Pile);
       setMessage(buildResult.message); // Show build message
       setHasPlayedCard(true); // Mark card as played
       setSelectedCard(null); // Deselect card
@@ -277,12 +336,18 @@ function App() {
     }
     setTableItems([]); // Clear table
 
-    let { p1Score, p2Score } = calculateScores(finalP1Pile, finalP2Pile, 0, 0);
+  // Preserve any points already awarded during play (immediate per-card scoring)
+  // Now compute only end-of-game bonuses (most cards, most spades) to avoid double-counting
+  const { p1Bonus, p2Bonus } = calculateEndGameBonuses(finalP1Pile, finalP2Pile);
+
+    let p1Score = player1Score + p1Bonus;
+    let p2Score = player2Score + p2Bonus;
 
     // Add the final sweep bonus point if applicable
     if (finalSweepBonusAwarded) {
         if (lastCapturer === 1) p1Score += 1; else if (lastCapturer === 2) p2Score += 1;
     }
+
     setPlayer1Score(p1Score);
     setPlayer2Score(p2Score);
     setGamePhase('gameOver');
@@ -364,8 +429,10 @@ function App() {
           className={`card table-card ${isTableItemSelected ? 'selected-table-card' : ''} ${canClickTableItem ? '' : 'disabled'}`}
           onClick={() => canClickTableItem && selectTableItem({ ...card, id: uniqueId })} // Pass unique ID
         >
-          <div className="rank" style={{ color: suitColor }}>{card.rank}</div>
-          <div className="suit" style={{ color: suitColor }}>{ { 'C': '♣', 'D': '♦', 'H': '♥', 'S': '\u2660' }[card.suit] }</div>
+          <div className="rank corner-rank" style={{ color: suitColor }}>{card.rank}</div>
+          <div className="suit corner-suit" style={{ color: suitColor }}>{ { 'C': '♣', 'D': '♦', 'H': '♥', 'S': '\u2660' }[card.suit] }</div>
+          <div className="rank corner-rank br" style={{ color: suitColor }}>{card.rank}</div>
+          <div className="suit corner-suit br" style={{ color: suitColor }}>{ { 'C': '♣', 'D': '♦', 'H': '♥', 'S': '\u2660' }[card.suit] }</div>
         </div>
       );
     }
@@ -449,12 +516,49 @@ function App() {
          className={`card hand-card ${isSelected ? 'selected' : ''} ${canClickPlayerCard ? '' : 'disabled'}`}
          onClick={() => canClickPlayerCard && selectCard(card)}
        >
-         <div className="rank" style={{ color: suitColor }}>{card.rank}</div>
-         <div className="suit" style={{ color: suitColor }}>
-           { { 'C': '♣', 'D': '♦', 'H': '♥', 'S': '\u2660' }[card.suit] }
-         </div>
+          <div className="rank corner-rank" style={{ color: suitColor }}>{card.rank}</div>
+          <div className="suit corner-suit" style={{ color: suitColor }}>
+          { { 'C': '♣', 'D': '♦', 'H': '♥', 'S': '\u2660' }[card.suit] }
+        </div>
+        <div className="rank corner-rank br" style={{ color: suitColor }}>{card.rank}</div>
+        <div className="suit corner-suit br" style={{ color: suitColor }}>
+          { { 'C': '♣', 'D': '♦', 'H': '♥', 'S': '\u2660' }[card.suit] }
+        </div>
        </div>
      );
+  };
+
+  // Render the top of a player's captured pile as a selectable, face-up card (single top card shown)
+  const renderPileTop = (playerNum) => {
+    const pile = playerNum === 1 ? player1Pile : player2Pile;
+    const count = Array.isArray(pile) ? pile.length : 0;
+    if (!pile || pile.length === 0) {
+      return <div className="pile-empty">Pile: 0</div>;
+    }
+
+    const topCard = pile[pile.length - 1];
+    const virtualId = `pile-${playerNum}-top-${topCard.suitRank}`;
+    const suitColor = topCard.suit === 'H' || topCard.suit === 'D' ? 'red' : 'black';
+    const isSelected = selectedTableItems.some(i => i.id === virtualId);
+    const canClickTop = selectedCard && !hasPlayedCard;
+
+    return (
+      <div className="captured-pile" style={{ textAlign: 'center', display: 'flex', flexDirection: 'column', alignItems: 'center', position: 'relative' }}>
+        <div className="pile-badge">{count}</div>
+        <div className="pile-label" style={{ fontSize: '0.9em', color: '#ddd', marginBottom: '6px' }}>Pile</div>
+        <div
+          key={virtualId}
+          className={`card pile-card ${isSelected ? 'selected-table-card' : ''} ${canClickTop ? '' : 'disabled'}`}
+          style={{ width: 68, height: 104, cursor: canClickTop ? 'pointer' : 'default' }}
+          onClick={() => canClickTop && selectTableItem({ type: 'card', id: virtualId, suit: topCard.suit, rank: topCard.rank, suitRank: topCard.suitRank, isPileTop: true, owner: playerNum, source: 'pile' })}
+        >
+  <div className="rank corner-rank" style={{ color: suitColor }}>{topCard.rank}</div>
+  <div className="suit corner-suit" style={{ color: suitColor }}>{ { 'C': '♣', 'D': '♦', 'H': '♥', 'S': '♠' }[topCard.suit] }</div>
+  <div className="rank corner-rank br" style={{ color: suitColor }}>{topCard.rank}</div>
+  <div className="suit corner-suit br" style={{ color: suitColor }}>{ { 'C': '♣', 'D': '♦', 'H': '♥', 'S': '♠' }[topCard.suit] }</div>
+        </div>
+      </div>
+    );
   };
 
   // Deals 4 cards to each player from the deck
@@ -569,7 +673,7 @@ function App() {
   const disableTrail = !selectedCard || hasPlayedCard || selectedTableItems.length > 0 || playerControlsBuild || playerControlsPair || isLastCapturingCardForControlledBuild(selectedCard, currentPlayer === 1 ? player1Hand : player2Hand, tableItems, currentPlayer);
   const disableCapture = !selectedCard || selectedTableItems.length === 0 || hasPlayedCard || (isLastCapturingCardForControlledBuild(selectedCard, currentPlayer === 1 ? player1Hand : player2Hand, tableItems, currentPlayer) && !mustCaptureControlledBuild());
   const disableBuild = !selectedCard || selectedTableItems.length === 0 || hasPlayedCard || isLastCapturingCardForControlledBuild(selectedCard, currentPlayer === 1 ? player1Hand : player2Hand, tableItems, currentPlayer);
-  const disablePair = !selectedCard || selectedTableItems.length === 0 || hasPlayedCard || (selectedTableItems.some(i => i.type !== 'card' && !(i.type === 'pair' && i.rank === selectedCard.rank)));
+  const disablePair = !selectedCard || selectedTableItems.length === 0 || hasPlayedCard || !canPair(selectedCard, selectedTableItems, currentPlayer === 1 ? player1Hand : player2Hand);
 
 
   return (
@@ -586,8 +690,10 @@ function App() {
             <h2>Player 1</h2>
             <div className="player-info">
               <div className="score">Score: {player1Score}</div>
-              <div>Pile: {player1Pile.length} cards</div>
-              <div className="hand"> {player1Hand.map(renderHandCard)} </div>
+              <div className="hand-pile-row">
+                <div className="hand"> {player1Hand.map(renderHandCard)} </div>
+                <div className="captured-container">{renderPileTop(1)}</div>
+              </div>
             </div>
           </div>
 
@@ -605,8 +711,10 @@ function App() {
             <h2>Player 2</h2>
              <div className="player-info">
               <div className="score">Score: {player2Score}</div>
-               <div>Pile: {player2Pile.length} cards</div>
-              <div className="hand"> {player2Hand.map(renderHandCard)} </div>
+              <div className="hand-pile-row">
+                <div className="hand"> {player2Hand.map(renderHandCard)} </div>
+                <div className="captured-container">{renderPileTop(2)}</div>
+              </div>
             </div>
           </div>
 
@@ -615,6 +723,10 @@ function App() {
             {selectedCard && <p>Selected: {selectedCard.rank}{selectedCard.suit}</p>}
             {/* Display selected item types and values/ranks */}
             {selectedTableItems.length > 0 && <p>Table Selected: {selectedTableItems.map(i => i.type === 'card' ? `${i.rank}${i.suit}` : `Build ${i.value}`).join(', ')}</p>}
+            {/* Build suggestion: show which hand card would make a valid build with current selection */}
+            {buildSuggestion && (
+              <p className="hint">Suggestion: Play {buildSuggestion.card.rank}{ { 'C': '♣', 'D': '♦', 'H': '♥', 'S': '♠' }[buildSuggestion.card.suit] || buildSuggestion.card.suit } — {buildSuggestion.message}</p>
+            )}
             {/* Disable Trail if: no card selected OR card played OR items selected OR player controls a build */}
             <button
                 onClick={playTrail}
@@ -656,7 +768,7 @@ function App() {
           <p>Final Scores:</p>
           <p>Player 1: {player1Score}</p>
           <p>Player 2: {player2Score}</p>
-          <h3>{player1Score > player2Score ? 'Player 1 Wins!' : player1Score < player2Score ? "It's a Tie!" : "It's a Tie!"}</h3>
+          <h3>{player1Score > player2Score ? 'Player 1 Wins!' : player2Score > player1Score ? 'Player 2 Wins!' : "It's a Tie!"}</h3>
           <button onClick={resetGame}>Play Again</button>
         </div>
       )}

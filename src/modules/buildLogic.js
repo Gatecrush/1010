@@ -18,6 +18,7 @@ import { getValue } from './deck';
         console.error("Item missing type:", item);
         return 0;
       }
+
       if (item.type === 'card') {
         if (!item.rank) { console.error("Card item missing rank:", item); return 0; }
         return getBuildValue(item); // Ace=1, JQK=0
@@ -115,6 +116,14 @@ import { getValue } from './deck';
       // Case 1: Increasing a Multi-Build
       if (selectedBuilds.length === 1 && selectedBuilds[0].isCompound) {
         const targetMultiBuild = selectedBuilds[0];
+        // Cannot increase a called combination
+        if (targetMultiBuild.isCall) {
+          return { isValid: false, message: "Cannot increase a called combination." };
+        }
+        // Only the build owner can increase their multi-build
+        if (targetMultiBuild.controller !== currentPlayer) {
+          return { isValid: false, message: "Only the build owner can increase this Multi-Build." };
+        }
         // Cannot select other builds when increasing a multi-build
         if (selectedItems.length !== selectedCards.length + 1) {
              return { isValid: false, message: "Cannot select other builds when increasing a Multi-Build." };
@@ -161,63 +170,57 @@ import { getValue } from './deck';
       }
 
       // Case 2: Multi-Build from multiple single Builds
-      if (selectedBuilds.length > 1) {
-        // Cannot select cards when combining existing builds
-        if (selectedCards.length > 0) {
-            return { isValid: false, message: "Cannot select cards when combining existing builds into a Multi-Build." };
-        }
-        if (selectedBuilds.some(build => build.isCompound)) {
-          return { isValid: false, message: "Cannot select compound builds for new Multi-Build." };
-        }
-        const buildValues = selectedBuilds.map(build => build.value);
-        if (new Set(buildValues).size > 1) {
-          return { isValid: false, message: "Selected Builds must have the same value for Multi-Build." };
-        }
-        const targetValue = buildValues[0];
-
-        // The played card must form a new build summing to the target value
-        if (playedCardValue !== targetValue) {
-             return { isValid: false, message: `Played card (${playedCard.rank}) must match the target build value (${targetValue}).` };
+      // Case 2: Convert a single existing single-Build into a Multi-Build using additional cards
+      if (selectedBuilds.length === 1 && !selectedBuilds[0].isCompound && selectedCards.length > 0) {
+        const baseBuild = selectedBuilds[0];
+        // Only the owner of the existing single build can convert it into a Multi-Build
+        if (baseBuild.controller !== currentPlayer) {
+          return { isValid: false, message: "Only the build owner can convert this Build into a Multi-Build." };
         }
 
-        const multiBuildBuilds = selectedBuilds.map(build => ({
-          cards: build.cards,
-          value: build.value
-        }));
-        // Add the played card as its own build component
-        multiBuildBuilds.push({ cards: [playedCard], value: targetValue });
+        // Collect the table cards that will participate in partitioning: the cards from the base build + the extra selected cards
+        const cardsToPartition = [];
+        if (Array.isArray(baseBuild.cards)) cardsToPartition.push(...baseBuild.cards);
+        cardsToPartition.push(...selectedCards);
 
+        // Try partitioning into multiple builds for each possible target value
+        for (let targetValue = 1; targetValue <= 10; targetValue++) {
+          const builds = findBuildPartitions(playedCard, cardsToPartition, targetValue);
+          if (!builds) continue;
 
-        const hasHoldingCard = playerHand.some(
-          handCard =>
-            handCard.suitRank !== playedCard.suitRank &&
-            getBuildValue(handCard) === targetValue
-        );
-        if (!hasHoldingCard) {
-          return { isValid: false, message: `Need a ${targetValue} in hand for Multi-Build.` };
+          // Need a holding card in hand for this player (not counting the played card)
+          const hasHoldingCard = playerHand.some(
+            handCard => handCard.suitRank !== playedCard.suitRank && getBuildValue(handCard) === targetValue
+          );
+          if (!hasHoldingCard) continue;
+
+          // Standard rule: only one build per targetValue allowed on the table
+          const existingBuild = tableItems.find(
+            item => item.type === 'build' && item.value === targetValue && item.id !== baseBuild.id
+          );
+          if (existingBuild) continue;
+
+          // Success: the base build plus selected cards can be partitioned into a Multi-Build
+          return {
+            isValid: true,
+            buildValue: targetValue,
+            isMultiBuildCreation: true,
+            multiBuildBuilds: builds,
+            summingItems: selectedCards, // cards from table (excluding the original build object)
+            cascadingItems: [],
+            targetBuild: baseBuild,
+            message: `Converted Build ${baseBuild.value} into Multi-Build of ${targetValue}.`
+          };
         }
-
-        const existingPlayerBuild = tableItems.find(
-          item =>
-            item.type === 'build' &&
-            item.value === targetValue &&
-            item.controller === currentPlayer &&
-            !selectedBuilds.some(b => b.id === item.id) // Exclude the builds being combined
-        );
-        if (existingPlayerBuild) {
-          return { isValid: false, message: `You already control a Build of ${targetValue}.` };
-        }
-
-        return {
-          isValid: true,
-          buildValue: targetValue,
-          isMultiBuildCreation: true,
-          multiBuildBuilds, // Contains the original builds + the new one from played card
-          summingItems: [], // No extra summing items in this case
-          cascadingItems: [],
-          message: `Created Multi-Build of ${targetValue}.`
-        };
+        // If no partitioning succeeded, fall through to other checks below
       }
+
+      if (selectedBuilds.length > 1) {
+        // Merging two separate builds into one is not allowed by game rules
+        return { isValid: false, message: "Cannot merge separate Builds into a Multi-Build." };
+        
+        // (If later we want to allow combining builds, add strict ownership and non-compound checks here.)
+  }
 
       // Case 3: Multi-Build from cards (including played card)
       // This happens if only cards are selected (selectedBuilds.length === 0)
@@ -235,14 +238,12 @@ import { getValue } from './deck';
               continue; // Try next target value if no holding card for this one
             }
 
-            const existingPlayerBuild = tableItems.find(
-              item =>
-                item.type === 'build' &&
-                item.value === targetValue &&
-                item.controller === currentPlayer
+            // Standard rule: only one build per targetValue allowed on the table
+            const existingBuild = tableItems.find(
+              item => item.type === 'build' && item.value === targetValue
             );
-            if (existingPlayerBuild) {
-              continue; // Cannot create if already controlling a build of this value
+            if (existingBuild) {
+              continue; // Cannot create if any build of this value already exists
             }
 
             // Successfully partitioned into a multi-build
@@ -281,6 +282,11 @@ import { getValue } from './deck';
 
       if (otherSelectedItems.some(item => isFaceCard(item))) {
         return { isValid: false, message: "Face cards cannot be used in builds." };
+      }
+
+      // Only the build owner can modify their single build
+      if (isModification && targetBuild && targetBuild.controller !== currentPlayer) {
+        return { isValid: false, message: "Only the build owner can modify this Build." };
       }
 
       const n = otherSelectedItems.length;
@@ -323,18 +329,21 @@ import { getValue } from './deck';
         }
 
         // Check duplicate Build
-        const existingPlayerBuild = tableItems.find(
+        const existingBuild = tableItems.find(
           item =>
             item.type === 'build' &&
             item.value === currentBuildValue &&
-            item.controller === currentPlayer &&
             (!targetBuild || item.id !== targetBuild.id) // Exclude the build being modified
         );
-        if (existingPlayerBuild) {
-          continue; // Already controlling a build of this value
+        if (existingBuild) {
+          continue; // A build of this value already exists on the table
         }
 
         // If all checks pass for this subset, it's a valid single build
+        // Detect 'call' combinations: when the played card equals the target value and the summing group is composed of table cards
+  // A 'call' occurs when the played card's build value equals the SUM of the selected table cards
+  // (e.g. play an 8 onto table cards that sum to 8). Detect that case explicitly.
+  const isCall = !isModification && !targetBuild && currentSummingGroup.length > 0 && (playedCardValue === summingGroupValue) && currentSummingGroup.every(it => it.type === 'card');
         return {
           isValid: true,
           buildValue: currentBuildValue,
@@ -344,6 +353,7 @@ import { getValue } from './deck';
           cascadingItems: currentRemainingItems, // Cards from table that matched the value
           isMultiBuildCreation: false, // Not creating a multi-build in this case
           multiBuildBuilds: null,
+          isCall,
           message: `Build ${currentBuildValue} is valid.`
         };
       } // End of subset loop for single builds
