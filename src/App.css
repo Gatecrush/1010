@@ -55,38 +55,34 @@ h1 {
 }
 
 .card {
-  width: 80px;
-  height: 120px;
-  border: 1px solid #ccc;
-  border-radius: 8px;
-  background-color: #fff;
-  box-shadow: 2px 2px 5px rgba(0, 0, 0, 0.3);
-  margin: 5px; /* Increased margin slightly */
-  position: relative; /* important: corner elements are positioned relative to the card */
-  display: flex;
-  flex-direction: column;
-  justify-content: space-between;
-  padding: 6px;
-  font-size: 16px;
-  cursor: pointer;
-  transition: transform 0.2s;
-  color: #333; /* Default text color for cards */
-}
-.card { cursor: pointer; touch-action: manipulation; }
-.card:active { transform: scale(0.98); }
-
-.card {
   position: relative;
   width: 100%;
   max-width: 140px;          /* Desktop cap */
-  aspect-ratio: 5 / 7;       /* Standard playing card ratio */
-  background: #ffffff; /* plain white face */
-  border: none; /* removed outer frame per request */
-  border-radius: 10px;
-  box-shadow: 0 6px 14px rgba(0, 0, 0, 0.12);
+  aspect-ratio: 5 / 7;       /* Standard playing card ratio (2.5 x 3.5 inches) */
+  background: #ffffff;       /* Plain white face */
+  border: 1px solid #ddd;    /* Subtle border */
+  border-radius: 12px;       /* Rounded corners for card-like appearance */
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
   overflow: hidden;
   user-select: none;
   box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  padding: 8px;
+  font-size: 16px;
+  cursor: pointer;
+  transition: transform 0.2s, box-shadow 0.2s;
+  color: #333;
+}
+
+.card:hover {
+  transform: translateY(-4px) scale(1.02);
+  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.25);
+}
+
+.card:active {
+  transform: scale(0.98);
 }
 
 /* Ensure direct corner elements and interactive content sit above the face */
@@ -150,24 +146,50 @@ h1 {
 
 .captured-pile .pile-label { display: none; } /* hide textual label by default, badge suffices */
 
-.card:hover {
-  transform: scale(1.05);
+/* Remove duplicate hover - already defined in .card section above */
+
+/* Corner rank/suit positioning for card-like appearance */
+.corner-rank {
+  position: absolute;
+  top: 8%;
+  left: 9%;
+  font-weight: 800;
+  font-size: clamp(14px, 3.5vw, 22px);
+  line-height: 1;
+  font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
 }
 
-.rank {
+.corner-suit {
   position: absolute;
-  top: 5px;
-  left: 5px;
-  /* color: #333; */ /* Color is set dynamically */
-  font-size: 1.1em; /* Slightly larger rank */
-  font-weight: bold;
+  top: 24%;
+  left: 9%;
+  font-size: clamp(12px, 3vw, 18px);
+  line-height: 1;
+  font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
 }
 
-.suit {
+/* Bottom-right mirrored corner */
+.corner-rank.br {
   position: absolute;
-  bottom: 5px;
-  right: 5px;
-  font-size: 1.5em; /* Larger suit symbol */
+  bottom: 8%;
+  right: 9%;
+  font-size: clamp(14px, 3.5vw, 22px);
+  line-height: 1;
+  font-weight: 800;
+  transform: rotate(180deg);
+  transform-origin: center center;
+  font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+}
+
+.corner-suit.br {
+  position: absolute;
+  bottom: 24%;
+  right: 9%;
+  font-size: clamp(12px, 3vw, 18px);
+  line-height: 1;
+  transform: rotate(180deg);
+  transform-origin: center center;
+  font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
 }
 
 .heart {
@@ -299,103 +321,15 @@ h1 {
   margin: 0; /* Use margin on all sides now */
 }
 
-/* Make table cards align like hand cards, with rank above suit (centered) */
+/* Make table cards align like hand cards */
 .table-card, .hand-card, .pile-card {
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  padding: 6px; /* keep some padding */
 }
 
-/* Large centered rank/suit for table/hand/pile cards */
-/* Corner rank/suit small visuals — scoped to .card below for consistent positioning */
-
-/* Card-scoped corner suit override: place corner rank/suit inside the card (float left) */
-.card .corner-rank {
-  position: absolute;
-  top: 6px;
-  left: 6px;
-  font-size: 1rem;
-  line-height: 1;
-  font-weight: 700;
-  z-index: 3;
-}
-.card .corner-suit {
-  position: absolute;
-  top: 22px; /* just under the rank */
-  left: 6px;
-  font-size: 0.85rem;
-  line-height: 1;
-  z-index: 3;
-}
-/* Base corner reset */
-.corner-rank,
-.corner-suit {
-  position: absolute;
-  line-height: 1;
-  font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
-}
-
-/*  TOP-LEFT CORNER */
-.corner-rank {
-  top: 8%;
-  left: 9%;
-  font-weight: 800;
-  font-size: clamp(14px, 3.5vw, 22px);
-}
-.corner-suit {
-  top: 24%;
-  left: 9%;
-  font-size: clamp(12px, 3vw, 18px);
-}
-
-/* Bottom-right mirrored corner (rotated) - mirror of the top-left
-   Use positive offsets so it aligns consistently with the card edges */
-.corner-rank.br {
-  position: absolute;
-  bottom: 6px;
-  right: 6px; /* mirror same inset as top-left */
-  font-size: 1rem;
-  line-height: 1;
-  font-weight: 700;
-  transform: rotate(180deg);
-  transform-origin: center;
-  z-index: 3;
-}
-.corner-suit.br {
-  position: absolute;
-  bottom: 22px; /* mirror vertical offset */
-  right: 6px;
-  font-size: 0.85rem;
-  line-height: 1;
-  transform: rotate(180deg);
-  transform-origin: center;
-  z-index: 3;
-}
-
-/* Mirrored card-scoped corner suit for bottom-right (exact mirrored position) */
-.card .corner-rank.br {
-  position: absolute;
-  bottom: 6px;
-  right: 6px; /* mirror inset to the right */
-  font-size: 1rem;
-  line-height: 1;
-  font-weight: 700;
-  transform: rotate(180deg);
-  transform-origin: center;
-  z-index: 3;
-}
-.card .corner-suit.br {
-  position: absolute;
-  bottom: 22px; /* mirror vertical offset */
-  right: 6px;
-  font-size: 0.85rem;
-  line-height: 1;
-  transform: rotate(180deg);
-  transform-origin: center;
-  z-index: 3;
-}
+/* Remove duplicate corner definitions - consolidated above */
 .corner-rank.br,
 .corner-suit.br {
   top: auto;
@@ -417,31 +351,15 @@ h1 {
   box-shadow: 1px 1px 4px rgba(0,0,0,0.25);
 }
 
-/* Style the buttons */
-.card button {
-  margin-top: 3px;
-  padding: 6px 12px;
-  border: none;
-  border-radius: 4px;
-  background-color: #007bff;
-  color: white;
-  cursor: pointer;
-  transition: background-color 0.3s;
-  font-size: 0.8em;
+/* Selected card styling */
+.card.hand-card.selected {
+  border: 3px solid blue;
+  transform: translateY(-4px) scale(1.05);
 }
 
-.card button:hover {
-  background-color: #0056b3;
-}
-
-.card.hand-card.selected { /* Specific selector for selected hand card */
-  border: 3px solid blue; /* Thicker border */
-  transform: scale(1.05); /* Keep hover effect */
-}
-
-.card.selected-table-card, .build.selected-table-card, .pair.selected-table-card { /* Apply to selected cards, builds, OR pairs */
-  border: 3px solid darkorange; /* Thicker border, different color */
-   transform: scale(1.05); /* Keep hover effect */
+.card.selected-table-card, .build.selected-table-card, .pair.selected-table-card {
+  border: 3px solid darkorange;
+  transform: translateY(-4px) scale(1.05);
 }
 
 button {
@@ -524,127 +442,101 @@ button:disabled {
   }
 
   .card {
-    width: 60px; /* Even smaller cards */
-    height: 90px;
-    font-size: 12px; /* Smaller font */
-    margin: 2px; /* Further reduce margin */
-    padding: 2px; /* Reduce padding */
+    max-width: 80px;
+    font-size: 12px;
+    padding: 4px;
   }
 
   .build, .pair {
-    width: 65px; /* Smaller builds/pairs */
+    width: 65px;
     height: 95px;
     margin: 2px;
     padding: 2px;
   }
 
-  .rank {
-    font-size: 0.8em; /* Smaller rank */
-    top: 3px; /* Adjust position */
-    left: 3px;
-  }
-
-  .suit {
-    font-size: 1em; /* Smaller suit */
-    bottom: 3px; /* Adjust position */
-    right: 3px;
-  }
-
   .table-area {
-    padding: 5px; /* Reduce table padding */
-    min-height: 80px; /* Adjust table height */
+    padding: 5px;
+    min-height: 80px;
   }
 
   .table-items {
     min-height: 80px;
-    margin-bottom: 5px; /* Reduce margin */
+    margin-bottom: 5px;
   }
 
   button {
-    padding: 4px 8px; /* Smaller button padding */
+    padding: 4px 8px;
     font-size: 0.7em;
-    margin: 2px; /* Reduce button margin */
+    margin: 2px;
   }
 
   .actions {
-    margin-top: 5px; /* Reduce actions margin */
+    margin-top: 5px;
   }
 
   .player-info .score {
-    font-size: 0.9em; /* Smaller score text */
-    margin-bottom: 3px; /* Reduce margin */
+    font-size: 0.9em;
+    margin-bottom: 3px;
   }
 
   .hand {
-    min-height: 100px; /* Adjust hand height */
-    margin-bottom: 3px; /* Reduce hand margin */
+    min-height: 100px;
+    margin-bottom: 3px;
   }
 
-  /* Mobile adjustments for corner visuals inside cards */
-  .card .corner-rank {
-    top: 4px;
-    left: 4px;
-    font-size: 0.85rem;
+  /* Adjust corner sizes for mobile */
+  .corner-rank {
+    font-size: clamp(10px, 3vw, 16px);
   }
-  .card .corner-suit {
-    top: 14px;
-    left: 4px;
-    font-size: 0.75rem;
-  }
-  .card .corner-rank.br {
-    bottom: 4px;
-    right: 4px;
-    font-size: 0.85rem;
-  }
-  .card .corner-suit.br {
-    bottom: 18px;
-    right: 4px;
-    font-size: 0.75rem;
+  .corner-suit {
+    font-size: clamp(8px, 2.5vw, 14px);
   }
 }
 
 /* Landscape Orientation */
 @media (max-height: 400px) and (orientation: landscape) {
     .App {
-        flex-direction: row; /* Arrange side-by-side */
-  /* SUIT COLORS (Apply via class or data attribute) */
-  .card.hearts .corner-rank,
-  .card.hearts .corner-suit,
-  .card.diamonds .corner-rank,
-  .card.diamonds .corner-suit {
-    color: #d32f2f; /* Standard casino red */
-  }
-  .card.spades .corner-rank,
-  .card.spades .corner-suit,
-  .card.clubs .corner-rank,
-  .card.clubs .corner-suit {
-    color: #212121; /* Standard casino black */
-  }
-        align-items: flex-start; /* Align to top */
+        flex-direction: row;
+        align-items: flex-start;
     }
 
     .game-board {
-        flex-direction: row; /* Arrange game board horizontally */
+        flex-direction: row;
         align-items: flex-start;
     }
 
     .player-area {
-        width: 30%; /* Give player areas a fixed width */
+        width: 30%;
         margin: 5px;
     }
 
     .table-area {
-        width: 40%; /* Give table area more space */
-        min-height: auto; /* Reset min-height */
+        width: 40%;
+        min-height: auto;
         margin: 5px;
     }
 
     .hand {
-        min-height: 80px; /* Reduce hand height */
+        min-height: 80px;
     }
 
     button {
-        font-size: 0.7em; /* Further reduce button font size */
+        font-size: 0.7em;
         padding: 4px 8px;
     }
+}
+
+/* SUIT COLORS - Apply color to corner rank and suit based on suit class */
+.card.hearts .corner-rank,
+.card.hearts .corner-suit,
+.card.diamonds .corner-rank,
+.card.diamonds .corner-suit {
+  color: #d32f2f; /* Standard casino red */
+}
+
+.card.spades .corner-rank,
+.card.spades .corner-suit,
+.card.clubs .corner-rank,
+.card.clubs .corner-suit {
+  color: #212121; /* Standard casino black */
 }

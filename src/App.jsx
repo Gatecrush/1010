@@ -418,7 +418,7 @@ function App() {
       const card = item; // For clarity
       // Check if this specific table item instance is selected (using ID)
       const isTableItemSelected = selectedTableItems.some(i => i.id === card.id);
-      const suitColor = card.suit === 'H' || card.suit === 'D' ? 'red' : 'black';
+      const suitClass = card.suit === 'H' ? 'hearts' : card.suit === 'D' ? 'diamonds' : card.suit === 'S' ? 'spades' : 'clubs';
       // Can click table item only if a hand card is selected AND turn not finished
       const canClickTableItem = selectedCard && !hasPlayedCard;
       const uniqueId = card.id || `card-${card.suitRank}-${index}-${Date.now()}`; // Ensure ID exists
@@ -426,13 +426,13 @@ function App() {
       return (
         <div
           key={uniqueId} // Use unique key
-          className={`card table-card ${isTableItemSelected ? 'selected-table-card' : ''} ${canClickTableItem ? '' : 'disabled'}`}
+          className={`card table-card ${suitClass} ${isTableItemSelected ? 'selected-table-card' : ''} ${canClickTableItem ? '' : 'disabled'}`}
           onClick={() => canClickTableItem && selectTableItem({ ...card, id: uniqueId })} // Pass unique ID
         >
-          <div className="rank corner-rank" style={{ color: suitColor }}>{card.rank}</div>
-          <div className="suit corner-suit" style={{ color: suitColor }}>{ { 'C': '♣', 'D': '♦', 'H': '♥', 'S': '\u2660' }[card.suit] }</div>
-          <div className="rank corner-rank br" style={{ color: suitColor }}>{card.rank}</div>
-          <div className="suit corner-suit br" style={{ color: suitColor }}>{ { 'C': '♣', 'D': '♦', 'H': '♥', 'S': '\u2660' }[card.suit] }</div>
+          <div className="corner-rank">{card.rank}</div>
+          <div className="corner-suit">{ { 'C': '♣', 'D': '♦', 'H': '♥', 'S': '\u2660' }[card.suit] }</div>
+          <div className="corner-rank br">{card.rank}</div>
+          <div className="corner-suit br">{ { 'C': '♣', 'D': '♦', 'H': '♥', 'S': '\u2660' }[card.suit] }</div>
         </div>
       );
     }
