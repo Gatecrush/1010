@@ -37,40 +37,40 @@ h1 {
   display: flex;
   justify-content: center; /* center the row */
   align-items: center; /* vertically center cards within the hand row */
-  gap: 12px; /* consistent horizontal spacing between cards */
+  gap: 8px; /* reduced horizontal spacing between cards for smaller size */
   flex-wrap: nowrap; /* keep cards on a single row */
   overflow-x: auto; /* allow horizontal scroll if viewport is narrow */
   -webkit-overflow-scrolling: touch;
   margin-bottom: 8px;
   padding: 8px 0;
-  min-height: 130px; /* Ensure space even when hand is empty */
+  min-height: 110px; /* Reduced from 130px for smaller cards */
 }
 
 /* Hand-scoped card sizing: keep fixed width for horizontal alignment and prevent flex shrinking */
 .hand .card {
   margin: 0;
   flex: 0 0 auto; /* don't grow or shrink */
-  width: 120px; /* fixed visual width inside the hand */
-  max-width: 120px;
+  width: 85px; /* fixed visual width inside the hand - reduced from 120px */
+  max-width: 85px;
 }
 
 .card {
   position: relative;
   width: 100%;
-  max-width: 140px;          /* Desktop cap */
+  max-width: 100px;          /* Desktop cap - reduced from 140px */
   aspect-ratio: 5 / 7;       /* Standard playing card ratio (2.5 x 3.5 inches) */
   background: #ffffff;       /* Plain white face */
   border: 1px solid #ddd;    /* Subtle border */
-  border-radius: 12px;       /* Rounded corners for card-like appearance */
-  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
+  border-radius: 8px;        /* Slightly smaller radius */
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.12);
   overflow: hidden;
   user-select: none;
   box-sizing: border-box;
   display: flex;
   flex-direction: column;
   justify-content: space-between;
-  padding: 8px;
-  font-size: 16px;
+  padding: 6px;
+  font-size: 14px;
   cursor: pointer;
   transition: transform 0.2s, box-shadow 0.2s;
   color: #333;
@@ -154,7 +154,7 @@ h1 {
   top: 8%;
   left: 9%;
   font-weight: 800;
-  font-size: clamp(14px, 3.5vw, 22px);
+  font-size: clamp(12px, 3vw, 18px); /* Reduced from 14-22px */
   line-height: 1;
   font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
 }
@@ -163,7 +163,7 @@ h1 {
   position: absolute;
   top: 24%;
   left: 9%;
-  font-size: clamp(12px, 3vw, 18px);
+  font-size: clamp(10px, 2.5vw, 15px); /* Reduced from 12-18px */
   line-height: 1;
   font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
 }
@@ -173,7 +173,7 @@ h1 {
   position: absolute;
   bottom: 8%;
   right: 9%;
-  font-size: clamp(14px, 3.5vw, 22px);
+  font-size: clamp(12px, 3vw, 18px); /* Reduced from 14-22px */
   line-height: 1;
   font-weight: 800;
   transform: rotate(180deg);
@@ -185,7 +185,7 @@ h1 {
   position: absolute;
   bottom: 24%;
   right: 9%;
-  font-size: clamp(12px, 3vw, 18px);
+  font-size: clamp(10px, 2.5vw, 15px); /* Reduced from 12-18px */
   line-height: 1;
   transform: rotate(180deg);
   transform-origin: center center;
@@ -210,19 +210,19 @@ h1 {
 
 /* Basic Build Styling */
 .build {
-  width: 85px; /* Slightly wider */
-  height: 125px; /* Slightly taller */
+  width: 70px; /* Reduced from 85px */
+  height: 105px; /* Reduced from 125px */
   border: 2px dashed #888; /* Dashed border */
-  border-radius: 8px;
+  border-radius: 6px; /* Smaller radius */
   background-color: #eee; /* Light gray background */
-  box-shadow: 2px 2px 5px rgba(0, 0, 0, 0.3);
-  margin: 5px; /* Consistent margin */
+  box-shadow: 1px 1px 4px rgba(0, 0, 0, 0.2);
+  margin: 4px; /* Consistent margin */
   position: relative;
   display: flex;
   flex-direction: column;
   justify-content: center; /* Center content */
   align-items: center; /* Center content */
-  padding: 5px;
+  padding: 4px;
   cursor: pointer;
   transition: transform 0.2s;
   text-align: center;
@@ -255,19 +255,19 @@ h1 {
 
 /* Basic Pair Styling - Similar to Build */
 .pair {
-  width: 85px; /* Slightly wider */
-  height: 125px; /* Slightly taller */
+  width: 70px; /* Reduced from 85px */
+  height: 105px; /* Reduced from 125px */
   border: 2px solid #4682B4; /* Steel blue border */
-  border-radius: 8px;
+  border-radius: 6px; /* Smaller radius */
   background-color: #f0f8ff; /* Alice blue background */
-  box-shadow: 2px 2px 5px rgba(0, 0, 0, 0.2);
-  margin: 5px;
+  box-shadow: 1px 1px 4px rgba(0, 0, 0, 0.2);
+  margin: 4px;
   position: relative;
   display: flex;
   flex-direction: column;
   justify-content: center; /* Center content */
   align-items: center; /* Center content */
-  padding: 5px;
+  padding: 4px;
   cursor: pointer;
   transition: transform 0.2s;
   text-align: center;
@@ -311,9 +311,9 @@ h1 {
   justify-content: center; /* Center items horizontally */
   align-items: center; /* Center items vertically so cards align with hand */
   flex-wrap: wrap; /* Allow items to wrap to the next line */
-  gap: 12px; /* Space between table items */
+  gap: 10px; /* Reduced space between table items for smaller cards */
   margin-bottom: 10px;
-  min-height: 130px; /* Ensure space for at least one row of cards */
+  min-height: 110px; /* Reduced from 130px for smaller cards */
 }
 
 /* Add some space between items */
@@ -442,14 +442,14 @@ button:disabled {
   }
 
   .card {
-    max-width: 80px;
-    font-size: 12px;
-    padding: 4px;
+    max-width: 65px; /* Reduced from 80px */
+    font-size: 11px; /* Reduced from 12px */
+    padding: 3px; /* Reduced from 4px */
   }
 
   .build, .pair {
-    width: 65px;
-    height: 95px;
+    width: 55px; /* Reduced from 65px */
+    height: 80px; /* Reduced from 95px */
     margin: 2px;
     padding: 2px;
   }
@@ -460,8 +460,9 @@ button:disabled {
   }
 
   .table-items {
-    min-height: 80px;
+    min-height: 65px; /* Reduced from 80px */
     margin-bottom: 5px;
+    gap: 8px; /* Reduced gap for smaller cards */
   }
 
   button {
@@ -480,8 +481,9 @@ button:disabled {
   }
 
   .hand {
-    min-height: 100px;
+    min-height: 85px; /* Reduced from 100px */
     margin-bottom: 3px;
+    gap: 8px; /* Reduced gap for smaller cards */
   }
 
   /* Adjust corner sizes for mobile */
